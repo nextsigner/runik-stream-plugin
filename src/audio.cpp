@@ -192,6 +192,7 @@ void hiloAudio(Motor *m)
                 if (quiero[i])
                     fuentes[i].sumar(suma);
             }
+            m->sumarFrase(suma);
             recortar(suma, sale.data());
             codificador.poner(sale.data(), sale.size() * sizeof(int16_t), inicio + hechos * 1000000 / Motor::kMuestras);
             hechos += kCuadros;

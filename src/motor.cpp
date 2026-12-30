@@ -1,5 +1,7 @@
 #include "motor.h"
 #include "flv.h"
+#include "mezcla.h"
+#include "mp4.h"
 
 #include <QCoreApplication>
 #include <QElapsedTimer>
@@ -43,14 +45,38 @@ void Motor::romper(const QString &error)
     m_fin = true;
 }
 
+void Motor::hablar(const Frase &f)
+{
+    QMutexLocker l(&m_llave);
+    m_frase = f;
+    m_fraseVa = 0;
+}
+
+void Motor::sumarFrase(std::vector<int32_t> &suma)
+{
+    QMutexLocker l(&m_llave);
+    if (!m_frase)
+        return;
+    m_fraseVa = ::sumarFrase(*m_frase, m_fraseVa, suma);
+    if (m_fraseVa >= m_frase->size())
+        m_frase.reset();
+}
+
 void Motor::run()
 {
     std::thread video(hiloVideo, this);
     std::thread audio(hiloAudio, this);
 
+    if (!ajustes.archivo.empty()) {
+        const QString e = grabar();
+        QMutexLocker l(&m_llave);
+        if (m_error.isEmpty())     // también si falló al cerrar el archivo, con m_fin ya puesto
+            m_error = e;
+        m_fin = true;
+    }
     int intentos = 0;
     bool vivo = false;   // alguna vez llegó a transmitir
-    while (!m_fin) {
+    while (!m_fin && ajustes.archivo.empty()) {
         emit etapa(vivo ? Reconectando : Conectando);
         bool llego = false, rechazado = false;
         const QString e = transmitir(&llego, &rechazado);
@@ -167,18 +193,86 @@ QString Motor::transmitir(bool *llegoAVivo, bool *rechazado)
             medidaDesde = t;
             bytes = 0;
             regular(cola.atraso());
-            // 4: la cortó Android. 5: el botón Detener de la notificación.
-            const int estado = QJniObject::callStaticMethod<jint>(kClaseCaptura, "estado", "()I");
-            if (estado == 4)
-                romper(QStringLiteral("Android cortó la captura de la pantalla. Pasa, por ejemplo, al bloquear el celular"));
-            else if (estado == 5)
-                m_fin = true;
+            mirarCaptura();
         }
     }
     r.despedir();
     s.waitForBytesWritten(300);
     s.disconnectFromHost();
     return QString();
+}
+
+void Motor::mirarCaptura()
+{
+    // 4: la cortó Android. 5: el botón Detener de la notificación.
+    const int estado = QJniObject::callStaticMethod<jint>(kClaseCaptura, "estado", "()I");
+    if (estado == 4)
+        romper(QStringLiteral("Android cortó la captura de la pantalla. Pasa, por ejemplo, al bloquear el celular"));
+    else if (estado == 5)
+        m_fin = true;
+}
+
+// Guarda en el archivo lo que codifican los otros dos hilos, hasta que se pida terminar
+QString Motor::grabar()
+{
+    emit etapa(Conectando);
+    Mp4 mp4;
+    std::string e = mp4.abrir(ajustes.archivo);
+    if (!e.empty())
+        return QString::fromStdString(e);
+
+    // Hacen falta los dos encabezados antes de empezar el archivo
+    Bytes video, audio;
+    for (int i = 0; !m_fin && (video.empty() || audio.empty()); ++i) {
+        if (i > 200)
+            return QStringLiteral("El codificador de este equipo no respondió");
+        msleep(50);
+        QMutexLocker l(&m_llave);
+        video = m_inicioVideo;
+        audio = m_inicioAudio;
+    }
+    if (m_fin)
+        return QString();
+    e = mp4.empezar(video, audio, ajustes.ancho, ajustes.alto, ajustes.cuadros, kMuestras, kKbpsAudio);
+    if (!e.empty())
+        return QString::fromStdString(e);
+
+    cola.abrir(true);
+    pedirCompleto = true;
+    qint64 base = -1, medidaDesde = reloj();
+    for (;;) {
+        Pieza p;
+        const bool hay = cola.sacar(&p, m_fin ? 0 : 50);
+        if (hay) {
+            if (base < 0) {
+                base = p.ms;
+                m_primerVivo = reloj();
+                emit etapa(EnVivo);
+            }
+            if (p.ms >= base && !mp4.guardar(p.video, p.completo, p.ms - base, p.datos))
+                return QStringLiteral("No se pudo seguir guardando el video. Puede faltar espacio en el celular");
+        } else if (m_fin) {
+            break;                 // ya se guardó todo lo que había
+        }
+        const qint64 t = reloj();
+        if (t - medidaDesde >= 500000) {
+            medidaDesde = t;
+            emit medida(m_primerVivo < 0 ? 0 : int((t - m_primerVivo) / 1000000), 0, cola.perdidos());
+            if (!m_fin)
+                mirarCaptura();
+        }
+    }
+    cola.abrir(false);
+    if (m_descartar)
+        return QString();          // Mp4 borra lo que había
+    {
+        QMutexLocker l(&m_llave);
+        if (!m_error.isEmpty())
+            return m_error;
+    }
+    if (base < 0)
+        return QStringLiteral("No se llegó a grabar nada");
+    return QString::fromStdString(mp4.cerrar());
 }
 
 // Si internet no alcanza baja la calidad, y la sube de a poco cuando mejora

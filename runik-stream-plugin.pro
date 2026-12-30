@@ -3,14 +3,15 @@
 TEMPLATE = lib
 CONFIG += plugin c++17 hide_symbols release
 CONFIG -= debug debug_and_release
-QT = core gui network qml
+QT = core gui network qml multimedia texttospeech
 TARGET = runikstream
 
 !android: error("runik-stream-plugin solo se compila para Android: usar compilar.sh")
 
-HEADERS += src/audio.h src/cola.h src/flv.h src/mezcla.h src/motor.h src/plugin.h src/rtmp.h \
-    src/transmision.h src/video.h
-SOURCES += src/audio.cpp src/motor.cpp src/plugin.cpp src/transmision.cpp src/video.cpp
+HEADERS += src/audio.h src/avcc.h src/cola.h src/flv.h src/grabacion.h src/mezcla.h src/motor.h src/mp4.h src/plugin.h src/rtmp.h \
+    src/transmision.h src/video.h src/voz.h
+SOURCES += src/audio.cpp src/grabacion.cpp src/motor.cpp src/mp4.cpp src/plugin.cpp src/transmision.cpp src/video.cpp \
+    src/voz.cpp
 OTHER_FILES += plugin.json README.md compilar.sh main.qml
 
 LIBS += -lmediandk -landroid -lEGL -lGLESv2

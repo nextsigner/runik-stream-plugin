@@ -3,6 +3,8 @@
 
 #include "cola.h"
 
+#include <memory>
+
 #include <QMutex>
 #include <QString>
 #include <QThread>
@@ -20,9 +22,13 @@ struct Ajustes
     int alto = 1280;
     int cuadros = 30;
     int kbps = 2500;
+    std::string archivo;       // si tiene algo, en vez de transmitir graba este .mp4
 };
 
-// Una transmisión en marcha: este hilo se conecta y manda, y otros dos, adentro, codifican el video y el
+// Una frase ya hecha sonido: un canal, 16 bits, Motor::kMuestras por segundo
+using Frase = std::shared_ptr<const std::vector<int16_t>>;
+
+// Una transmisión o una grabación en marcha: este hilo manda o guarda, y otros dos, adentro, codifican el video y el
 // audio. Empieza con la captura ya permitida y la termina al salir.
 class Motor : public QThread
 {
@@ -34,6 +40,8 @@ public:
     Motor(const Ajustes &a, bool microfono, bool sonido);
 
     void detener() { m_fin = true; }   // no espera: avisa con finished()
+    void descartar() { m_descartar = true; m_fin = true; }   // lo mismo, sin guardar el video
+    void hablar(const Frase &f);       // mezcla una frase desde ahora. Vacía: corta la que está
 
     // Se pueden cambiar mientras transmite
     std::atomic_bool microfono;
@@ -47,6 +55,7 @@ public:
     bool termina() const { return m_fin; }
     qint64 reloj() const;                    // microsegundos desde que empezó
     void ponerInicio(bool video, Bytes datos);
+    void sumarFrase(std::vector<int32_t> &suma);
     void romper(const QString &error);       // algo falló y no se puede seguir
     void avisar(const QString &texto) { emit aviso(texto); }
 
@@ -65,11 +74,15 @@ protected:
 private:
     QString transmitir(bool *llegoAVivo, bool *rechazado);
     void regular(qint64 atraso);
+    QString grabar();
+    void mirarCaptura();
 
-    std::atomic_bool m_fin{false};
+    std::atomic_bool m_fin{false}, m_descartar{false};
     const qint64 m_inicio;
     QMutex m_llave;
     Bytes m_inicioVideo, m_inicioAudio;
+    Frase m_frase;
+    size_t m_fraseVa = 0;
     QString m_error;
     int m_bien = 0;
     qint64 m_primerVivo = -1;

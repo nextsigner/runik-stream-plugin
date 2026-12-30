@@ -1,6 +1,6 @@
 {
     "nombre": "runik-stream-plugin",
-    "version": "1.0.0",
+    "version": "1.1.0",
     "modulo": "runik.Stream",
-    "descripcion": "Transmite en vivo la pantalla del celular por RTMP, como OBS: TikTok, YouTube y otros"
+    "descripcion": "Transmite en vivo la pantalla del celular por RTMP, como OBS: TikTok, YouTube y otros. También la graba en un .mp4, con voz"
 }

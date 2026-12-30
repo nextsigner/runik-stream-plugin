@@ -4,6 +4,9 @@ Plugin para [Runik](https://github.com/nextsigner/runik) que **transmite en vivo
 celular** a TikTok, YouTube y cualquier plataforma que dé una dirección de servidor y una clave (RTMP), igual
 que OBS en la PC. Lleva el micrófono y el sonido del celular.
 
+Desde la versión 1.1.0 también **graba la pantalla en un video .mp4** en la carpeta Descargas, con una voz que lee
+textos (`Grabacion`, más abajo). La usa [judo](https://github.com/nextsigner/judo) con Ctrl + G.
+
 Runik es una aplicación de Android que abre apps hechas en QML desde GitHub. Este plugin está escrito en
 C++ y Runik lo descarga y lo carga mientras funciona: no va dentro de la APK.
 
@@ -94,6 +97,33 @@ la app no abre.
 
 Si se corta internet, vuelve a conectarse solo. Si la conexión no alcanza, baja la calidad por un rato.
 
+### `Grabacion`
+
+Graba la pantalla en `Descargas/<nombre>.mp4`. La voz común de Android suena desde otra aplicación, que puede no dejar
+que la graben: por eso acá se preparan antes las frases, y el mismo sonido va al parlante y al video. No usa el
+micrófono ni necesita su permiso.
+
+```qml
+let g = Qt.createQmlObject("import runik.Stream; Grabacion { }", app)
+g.vozLista.connect(function (error) { if (error === "") g.iniciar("Mi video") })
+g.iniciada.connect(function () { g.decir(0) })
+g.dicho.connect(function (i) { if (i === 0) g.decir(1); else g.detener() })
+g.terminada.connect(function (archivo, error) { console.log(archivo, error) })
+g.prepararVoz(["Hola.", "Esto queda grabado."])
+```
+
+| Miembro | Para qué |
+|---|---|
+| `ancho`, `alto`, `cuadros`, `kbps` | Calidad: 1080 x 1920, 30 por segundo y 8000. Se ponen antes de iniciar. |
+| `idioma`, `velocidad` | De la voz: `"es_AR"` y 0 (de -1 a 1). Se ponen antes de `prepararVoz`. |
+| `prepararVoz(textos)` | Convierte los textos en sonido. Termina con `vozLista(error)`. |
+| `decir(i)`, `callar()`, `duracion(i)` | Dice la frase `i`; al terminar avisa `dicho(i)`. La duración es en milisegundos. |
+| `iniciar(nombre)` | Pide el permiso y empieza. Devuelve falso si falta algo: ver `error`. Si ya hay un video con ese nombre, lo reemplaza al terminar. |
+| `detener()`, `cancelar()` | Termina y guarda, o descarta lo grabado. |
+| `estado` | `detenida`, `pidiendo permiso`, `preparando`, `grabando` o `terminando`. |
+| `activa`, `segundos`, `archivo`, `error`, `disponible` | Estado. |
+| `vozLista(error)`, `iniciada()`, `dicho(i)`, `terminada(archivo, error)` | Señales. |
+
 ## Compilar
 
 En la PC, con el mismo Qt que Runik (6.11.1):
@@ -104,6 +134,7 @@ git add lib && git commit -m "Plugin compilado" && git push
 ```
 
 La parte de red se puede probar en la PC, sin teléfono, con ffmpeg como servidor: `sh pruebas/probar.sh`.
+La parte de la grabación que no necesita Android, con `sh pruebas/grabar.sh`.
 
 El permiso y el servicio de captura están en Runik (`Captura.java` y `CapturaPermiso.java`), porque un plugin no
 puede traer clases Java ni permisos.
