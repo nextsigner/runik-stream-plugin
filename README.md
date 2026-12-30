@@ -119,6 +119,7 @@ g.prepararVoz(["Hola.", "Esto queda grabado."])
 | `prepararVoz(textos)` | Convierte los textos en sonido. Termina con `vozLista(error)`. |
 | `decir(i)`, `callar()`, `duracion(i)` | Dice la frase `i`; al terminar avisa `dicho(i)`. La duración es en milisegundos. |
 | `iniciar(nombre)` | Pide el permiso y empieza. Devuelve falso si falta algo: ver `error`. Si ya hay un video con ese nombre, lo reemplaza al terminar. |
+| `iniciarVentana(nombre, ventana, x, y, ancho, alto)` | Desde la 1.2.0. Graba **solo la ventana de la app**, no la pantalla: no pide permiso, no salen notificaciones y anda si Runik está en una TV o en un escritorio de Android. `ventana` es la `Window` de la app. Los otros cuatro, de 0 a 1, eligen una parte; sin ellos, toda. |
 | `detener()`, `cancelar()` | Termina y guarda, o descarta lo grabado. |
 | `estado` | `detenida`, `pidiendo permiso`, `preparando`, `grabando` o `terminando`. |
 | `activa`, `segundos`, `archivo`, `error`, `disponible` | Estado. |

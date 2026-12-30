@@ -14,6 +14,8 @@
 // Clase de Runik con la parte de Android de la captura
 extern const char kClaseCaptura[];
 
+struct Puente;             // fuente.h
+
 struct Ajustes
 {
     Destino destino;
@@ -22,6 +24,7 @@ struct Ajustes
     int alto = 1280;
     int cuadros = 30;
     int kbps = 2500;
+    std::shared_ptr<Puente> puente;   // si está, la imagen es la de la ventana de Runik y no la de la pantalla
     std::string archivo;       // si tiene algo, en vez de transmitir graba este .mp4
 };
 

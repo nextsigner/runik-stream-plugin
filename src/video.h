@@ -30,6 +30,7 @@ private:
     Motor *m;
     AMediaCodec *m_codec = nullptr;
     ANativeWindow *m_ventana = nullptr;
+    ANativeWindow *m_puerta = nullptr;       // por donde entra la imagen de la ventana de Runik
     EGLDisplay m_egl = EGL_NO_DISPLAY;
     EGLContext m_contexto = EGL_NO_CONTEXT;
     EGLSurface m_sale = EGL_NO_SURFACE;

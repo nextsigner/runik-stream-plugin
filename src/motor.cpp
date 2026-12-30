@@ -98,8 +98,10 @@ void Motor::run()
     m_fin = true;
     video.join();
     audio.join();
-    const QJniObject contexto = QNativeInterface::QAndroidApplication::context();
-    QJniObject::callStaticMethod<void>(kClaseCaptura, "terminar", "(Landroid/content/Context;)V", contexto.object());
+    if (!ajustes.puente) {
+        const QJniObject contexto = QNativeInterface::QAndroidApplication::context();
+        QJniObject::callStaticMethod<void>(kClaseCaptura, "terminar", "(Landroid/content/Context;)V", contexto.object());
+    }
     QMutexLocker l(&m_llave);
     emit terminada(m_error);
 }
@@ -258,7 +260,7 @@ QString Motor::grabar()
         if (t - medidaDesde >= 500000) {
             medidaDesde = t;
             emit medida(m_primerVivo < 0 ? 0 : int((t - m_primerVivo) / 1000000), 0, cola.perdidos());
-            if (!m_fin)
+            if (!m_fin && !ajustes.puente)
                 mirarCaptura();
         }
     }

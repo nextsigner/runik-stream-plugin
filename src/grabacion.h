@@ -1,6 +1,7 @@
 #ifndef STREAM_GRABACION_H
 #define STREAM_GRABACION_H
 
+#include "fuente.h"
 #include "motor.h"
 #include "voz.h"
 
@@ -41,6 +42,10 @@ public:
     Q_INVOKABLE void decir(int i);
     Q_INVOKABLE void callar();
     Q_INVOKABLE bool iniciar(const QString &nombre);
+    // Graba solo la ventana de Runik, sin capturar la pantalla: no pide permiso, y anda en una TV o un escritorio.
+    // ventana: la Window de la app. x, y, ancho y alto: qué parte de ella, de 0 a 1.
+    Q_INVOKABLE bool iniciarVentana(const QString &nombre, QObject *ventana, qreal x = 0, qreal y = 0,
+                                    qreal ancho = 1, qreal alto = 1);
     Q_INVOKABLE void detener();       // guarda lo grabado
     Q_INVOKABLE void cancelar();      // lo descarta
 
@@ -56,6 +61,7 @@ signals:
     void terminada(const QString &archivo, const QString &error);
 
 private:
+    bool preparar(const QString &nombre);
     void ponerEstado(const QString &e);
     void ponerError(const QString &e);
     void mirarCaptura();
@@ -75,6 +81,7 @@ private:
     Voz m_voz;
     QTimer m_reloj, m_finFrase;
     QPointer<Motor> m_motor;
+    std::unique_ptr<Fuente> m_fuente;
 };
 
 #endif // STREAM_GRABACION_H

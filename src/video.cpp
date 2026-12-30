@@ -1,11 +1,13 @@
 #include "video.h"
 #include "flv.h"
+#include "fuente.h"
 #include "motor.h"
 
 #include <EGL/eglext.h>
 #include <GLES2/gl2ext.h>
 #include <QJniEnvironment>
 #include <android/native_window.h>
+#include <android/native_window_jni.h>
 #include <android/surface_texture_jni.h>
 
 #include <chrono>
@@ -13,6 +15,10 @@
 
 Video::~Video()
 {
+    if (m_puerta) {
+        m->ajustes.puente->poner(nullptr);     // espera si justo se está copiando un cuadro
+        ANativeWindow_release(m_puerta);
+    }
     if (m_codec)
         AMediaCodec_stop(m_codec);
     if (m_entra)
@@ -133,6 +139,13 @@ QString Video::preparar()
     m_superficie = QJniObject("android/view/Surface", "(Landroid/graphics/SurfaceTexture;)V", m_objeto.object());
     if (!m_entra || !m_superficie.isValid())
         return QStringLiteral("No se pudo preparar la imagen");
+    if (m->ajustes.puente) {
+        m_puerta = ANativeWindow_fromSurface(env.jniEnv(), m_superficie.object());
+        if (!m_puerta)
+            return QStringLiteral("No se pudo preparar la imagen");
+        m->ajustes.puente->poner(m_puerta);
+        return QString();
+    }
     const QJniObject e = QJniObject::callStaticObjectMethod(
         kClaseCaptura, "mostrar", "(Landroid/view/Surface;III)Ljava/lang/String;", m_superficie.object(),
         jint(m->ajustes.ancho), jint(m->ajustes.alto), jint(320));
@@ -233,7 +246,7 @@ void hiloVideo(Motor *m)
         }
         if (m->pedirCompleto.exchange(false))
             v.completo();
-        oculta = QJniObject::callStaticMethod<jboolean>(kClaseCaptura, "oculta", "()Z");
+        oculta = !m->ajustes.puente && QJniObject::callStaticMethod<jboolean>(kClaseCaptura, "oculta", "()Z");
         if (!v.cuadro(oculta) || !v.sacar()) {
             m->romper(QStringLiteral("Falló la codificación del video"));
             return;

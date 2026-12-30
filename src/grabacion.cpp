@@ -110,10 +110,9 @@ void Grabacion::callar()
         m_motor->hablar(Frase());
 }
 
-bool Grabacion::iniciar(const QString &nombre)
+// Revisa el nombre y la calidad, y deja todo listo para grabar
+bool Grabacion::preparar(const QString &nombre)
 {
-    if (activa())
-        return false;
     // Lo que no puede ir en el nombre de un archivo
     QString n;
     for (const QChar c : nombre.simplified())
@@ -126,9 +125,7 @@ bool Grabacion::iniciar(const QString &nombre)
 
     QString e;
     const QString carpeta = descargas();
-    if (!disponible())
-        e = QStringLiteral("Esta versión de Runik no puede capturar la pantalla. Hay que instalar la APK nueva.");
-    else if (n.isEmpty())
+    if (n.isEmpty())
         e = QStringLiteral("Falta el nombre del video");
     else if (carpeta.isEmpty() || !QDir().mkpath(carpeta))
         e = QStringLiteral("No se encontró la carpeta Descargas");
@@ -153,9 +150,51 @@ bool Grabacion::iniciar(const QString &nombre)
     emit segundosChanged();
     m_descartar = false;
     ++m_intento;
+    return true;
+}
+
+bool Grabacion::iniciar(const QString &nombre)
+{
+    if (activa())
+        return false;
+    if (!disponible()) {
+        ponerError(QStringLiteral("Esta versión de Runik no puede capturar la pantalla. Hay que instalar la APK nueva."));
+        return false;
+    }
+    m_fuente.reset();
+    if (!preparar(nombre))
+        return false;
     ponerEstado(QStringLiteral("pidiendo permiso"));
     QJniObject::callStaticMethod<void>(kClaseCaptura, "pedir", "(Landroid/content/Context;)V", contexto().object());
     m_reloj.start(200);
+    return true;
+}
+
+bool Grabacion::iniciarVentana(const QString &nombre, QObject *ventana, qreal x, qreal y, qreal ancho, qreal alto)
+{
+    if (activa())
+        return false;
+    QQuickWindow *w = qobject_cast<QQuickWindow *>(ventana);
+    const QRectF area = QRectF(x, y, ancho, alto).intersected(QRectF(0, 0, 1, 1));
+    if (!w || area.width() < 0.01 || area.height() < 0.01) {
+        ponerError(QStringLiteral("Falta la ventana que se quiere grabar"));
+        return false;
+    }
+    if (w->rendererInterface()->graphicsApi() != QSGRendererInterface::OpenGL) {
+        ponerError(QStringLiteral("Esta versión de Runik no permite grabar su ventana"));
+        return false;
+    }
+    if (!preparar(nombre))
+        return false;
+    m_fuente = std::make_unique<Fuente>(w, area, m_cuadros);
+    m_ajustes.puente = m_fuente->puente();
+    ponerEstado(QStringLiteral("preparando"));
+    // Tiempo para que la app saque sus carteles
+    const int intento = m_intento;
+    QTimer::singleShot(500, this, [this, intento]() {
+        if (intento == m_intento && m_estado == QLatin1String("preparando"))
+            empezar();
+    });
     return true;
 }
 
@@ -214,7 +253,8 @@ void Grabacion::detener()
         m_motor->detener();
         return;
     }
-    QJniObject::callStaticMethod<void>(kClaseCaptura, "terminar", "(Landroid/content/Context;)V", contexto().object());
+    if (!m_fuente)
+        QJniObject::callStaticMethod<void>(kClaseCaptura, "terminar", "(Landroid/content/Context;)V", contexto().object());
     cerrar(QStringLiteral("Se canceló la grabación"));
 }
 
@@ -234,6 +274,8 @@ void Grabacion::cerrar(const QString &error)
     m_reloj.stop();
     callar();
     m_motor = nullptr;
+    m_fuente.reset();
+    m_ajustes.puente.reset();
     QString e = error;
     if (e.isEmpty() && m_descartar)
         e = QStringLiteral("Se canceló la grabación");
