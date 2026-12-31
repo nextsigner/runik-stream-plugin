@@ -3,7 +3,12 @@
 
 #include "rtmp.h"
 
+#include <sys/types.h>
+#ifdef __ANDROID__
 #include <media/NdkMediaMuxer.h>
+#else
+struct AVFormatContext;
+#endif
 
 #include <string>
 
@@ -21,7 +26,11 @@ public:
 
 private:
     std::string m_archivo, m_parcial;
+#ifdef __ANDROID__
     AMediaMuxer *m_muxer = nullptr;
+#else
+    AVFormatContext *m_muxer = nullptr;
+#endif
     int m_fd = -1;
     ssize_t m_pista[2] = {-1, -1};      // audio, video
     int64_t m_ultimo[2] = {-1, -1};

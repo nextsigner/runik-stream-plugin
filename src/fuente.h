@@ -9,7 +9,9 @@
 #include <QRunnable>
 #include <QTimer>
 
+#include <QElapsedTimer>
 #include <memory>
+#include <vector>
 
 struct ANativeWindow;
 
@@ -21,6 +23,7 @@ struct ANativeWindow;
 struct Puente
 {
     QMutex llave;                        // protege todo lo que sigue
+#ifdef Q_OS_ANDROID
     ANativeWindow *destino = nullptr;    // la superficie de video.cpp, mientras existe
     QRectF area{0, 0, 1, 1};             // qué parte de la ventana, de 0 a 1 desde arriba a la izquierda
 
@@ -36,6 +39,24 @@ struct Puente
 
 private:
     void copiarGl();
+#else
+    QRectF area{0, 0, 1, 1};
+    std::vector<uint8_t> imagen;         // RGBA, de abajo para arriba
+    int ancho = 0, alto = 0, cadaMs = 30;
+    bool nuevo = false, activo = false;
+    QElapsedTimer reloj;
+
+    // Solo los usa el hilo que dibuja
+    unsigned pintura = 0, marco = 0;
+    int anchoVentana = 0, altoVentana = 0;
+
+    void activar(bool si);
+    void copiar(QQuickWindow *w);
+    void soltar();
+
+private:
+    void copiarGl(QQuickWindow *v);
+#endif
 };
 
 class Fuente : public QObject

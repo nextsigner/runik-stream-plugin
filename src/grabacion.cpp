@@ -1,16 +1,17 @@
 #include "grabacion.h"
+#include "captura.h"
 
 #include <QCoreApplication>
 #include <QDir>
 #include <QFile>
 #include <QFileInfo>
+#include <QStandardPaths>
+
+#ifdef Q_OS_ANDROID
 #include <QJniEnvironment>
 #include <QJniObject>
 
-static QJniObject contexto()
-{
-    return QNativeInterface::QAndroidApplication::context();
-}
+using Captura::contexto;
 
 static QString descargas()
 {
@@ -34,6 +35,10 @@ static void avisarArchivo(const QString &archivo)
     env->DeleteLocalRef(rutas);
     env->DeleteLocalRef(texto);
 }
+#else
+static QString descargas() { return QStandardPaths::writableLocation(QStandardPaths::DownloadLocation); }
+static void avisarArchivo(const QString &) {}
+#endif
 
 Grabacion::Grabacion(QObject *parent) : QObject(parent)
 {
@@ -56,13 +61,13 @@ Grabacion::~Grabacion()
         m_motor->detener();
         m_motor->wait(4000);   // se borra solo al terminar
     } else if (m_reloj.isActive()) {
-        QJniObject::callStaticMethod<void>(kClaseCaptura, "terminar", "(Landroid/content/Context;)V", contexto().object());
+        Captura::terminar();
     }
 }
 
 bool Grabacion::disponible() const
 {
-    static const bool hay = QJniObject::isClassAvailable(kClaseCaptura);
+    static const bool hay = Captura::disponible();
     return hay;
 }
 
@@ -165,7 +170,7 @@ bool Grabacion::iniciar(const QString &nombre)
     if (!preparar(nombre))
         return false;
     ponerEstado(QStringLiteral("pidiendo permiso"));
-    QJniObject::callStaticMethod<void>(kClaseCaptura, "pedir", "(Landroid/content/Context;)V", contexto().object());
+    Captura::pedir();
     m_reloj.start(200);
     return true;
 }
@@ -200,7 +205,7 @@ bool Grabacion::iniciarVentana(const QString &nombre, QObject *ventana, qreal x,
 
 void Grabacion::mirarCaptura()
 {
-    const int s = QJniObject::callStaticMethod<jint>(kClaseCaptura, "estado", "()I");
+    const int s = Captura::estado();
     if (s == 1)
         return;
     m_reloj.stop();
@@ -214,7 +219,7 @@ void Grabacion::mirarCaptura()
         });
         return;
     }
-    const QString e = QJniObject::callStaticObjectMethod(kClaseCaptura, "error", "()Ljava/lang/String;").toString();
+    const QString e = Captura::error();
     cerrar(s == 5 ? QStringLiteral("Se canceló la grabación")
                   : e.isEmpty() ? QStringLiteral("No se pudo capturar la pantalla") : e);
 }
@@ -254,7 +259,7 @@ void Grabacion::detener()
         return;
     }
     if (!m_fuente)
-        QJniObject::callStaticMethod<void>(kClaseCaptura, "terminar", "(Landroid/content/Context;)V", contexto().object());
+        Captura::terminar();
     cerrar(QStringLiteral("Se canceló la grabación"));
 }
 

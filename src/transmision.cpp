@@ -1,13 +1,8 @@
 #include "transmision.h"
+#include "captura.h"
 
 #include <QCoreApplication>
-#include <QJniObject>
 #include <QPermissions>
-
-static QJniObject contexto()
-{
-    return QNativeInterface::QAndroidApplication::context();
-}
 
 Transmision::Transmision(QObject *parent) : QObject(parent)
 {
@@ -21,13 +16,13 @@ Transmision::~Transmision()
         m_motor->detener();
         m_motor->wait(4000);   // se borra solo al terminar
     } else if (m_reloj.isActive()) {
-        QJniObject::callStaticMethod<void>(kClaseCaptura, "terminar", "(Landroid/content/Context;)V", contexto().object());
+        Captura::terminar();
     }
 }
 
 bool Transmision::disponible() const
 {
-    static const bool hay = QJniObject::isClassAvailable(kClaseCaptura);
+    static const bool hay = Captura::disponible();
     return hay;
 }
 
@@ -73,8 +68,7 @@ void Transmision::setOculta(bool v)
         return;
     m_oculta = v;
     if (m_motor)
-        QJniObject::callStaticMethod<void>(kClaseCaptura, "ocultar", "(Landroid/content/Context;Z)V",
-                                           contexto().object(), jboolean(v));
+        Captura::ocultar(v);
     emit ocultaChanged();
 }
 
@@ -127,28 +121,28 @@ void Transmision::pedirCaptura()
 {
     if ((m_microfono || m_sonido) && qApp->checkPermission(QMicrophonePermission()) != Qt::PermissionStatus::Granted)
         emit aviso(QStringLiteral("Sin el permiso del micrófono se transmite sin sonido"));
-    QJniObject::callStaticMethod<void>(kClaseCaptura, "pedir", "(Landroid/content/Context;)V", contexto().object());
+    Captura::pedir();
     m_reloj.start(200);
 }
 
 void Transmision::mirarCaptura()
 {
     if (m_motor) {   // transmitiendo: la pantalla también se oculta desde la notificación
-        const bool o = QJniObject::callStaticMethod<jboolean>(kClaseCaptura, "oculta", "()Z");
+        const bool o = Captura::oculta();
         if (o != m_oculta) {
             m_oculta = o;
             emit ocultaChanged();
         }
         return;
     }
-    const int s = QJniObject::callStaticMethod<jint>(kClaseCaptura, "estado", "()I");
+    const int s = Captura::estado();
     if (s == 1)
         return;
     if (s == 2) {
         empezar();
         return;
     }
-    const QString e = QJniObject::callStaticObjectMethod(kClaseCaptura, "error", "()Ljava/lang/String;").toString();
+    const QString e = Captura::error();
     cerrar(s == 5 ? QString() : e.isEmpty() ? QStringLiteral("No se pudo capturar la pantalla") : e);
 }
 
@@ -156,8 +150,7 @@ void Transmision::empezar()
 {
     const int intento = m_intento;
     if (m_oculta)
-        QJniObject::callStaticMethod<void>(kClaseCaptura, "ocultar", "(Landroid/content/Context;Z)V",
-                                           contexto().object(), jboolean(true));
+        Captura::ocultar(true);
     Motor *m = new Motor(m_ajustes, m_microfono, m_sonido);
     m_ajustes.clave.clear();
     m_motor = m;
@@ -201,7 +194,7 @@ void Transmision::detener()
         m_motor->detener();
         return;
     }
-    QJniObject::callStaticMethod<void>(kClaseCaptura, "terminar", "(Landroid/content/Context;)V", contexto().object());
+    Captura::terminar();
     cerrar(QString());
 }
 

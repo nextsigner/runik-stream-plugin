@@ -1,11 +1,11 @@
 #include "motor.h"
+#include "captura.h"
 #include "flv.h"
 #include "mezcla.h"
 #include "mp4.h"
 
 #include <QCoreApplication>
 #include <QElapsedTimer>
-#include <QJniObject>
 #include <QMutexLocker>
 #include <QSslSocket>
 
@@ -13,7 +13,10 @@
 #include <chrono>
 #include <thread>
 
+#ifdef Q_OS_ANDROID
 const char kClaseCaptura[] = "org/unikode/runik/Captura";
+const char Captura::kClase[] = "org/unikode/runik/Captura";
+#endif
 
 static qint64 ahora()
 {
@@ -98,10 +101,8 @@ void Motor::run()
     m_fin = true;
     video.join();
     audio.join();
-    if (!ajustes.puente) {
-        const QJniObject contexto = QNativeInterface::QAndroidApplication::context();
-        QJniObject::callStaticMethod<void>(kClaseCaptura, "terminar", "(Landroid/content/Context;)V", contexto.object());
-    }
+    if (!ajustes.puente)
+        Captura::terminar();
     QMutexLocker l(&m_llave);
     emit terminada(m_error);
 }
@@ -207,7 +208,7 @@ QString Motor::transmitir(bool *llegoAVivo, bool *rechazado)
 void Motor::mirarCaptura()
 {
     // 4: la cortó Android. 5: el botón Detener de la notificación.
-    const int estado = QJniObject::callStaticMethod<jint>(kClaseCaptura, "estado", "()I");
+    const int estado = Captura::estado();
     if (estado == 4)
         romper(QStringLiteral("Android cortó la captura de la pantalla. Pasa, por ejemplo, al bloquear el celular"));
     else if (estado == 5)

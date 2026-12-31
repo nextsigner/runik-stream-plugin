@@ -139,3 +139,9 @@ La parte de la grabación que no necesita Android, con `sh pruebas/grabar.sh`.
 
 El permiso y el servicio de captura están en Runik (`Captura.java` y `CapturaPermiso.java`), porque un plugin no
 puede traer clases Java ni permisos.
+
+## Runik Linux
+
+También está compilado para Runik Linux (Alpine 3.24, `linux-x86_64`). La pantalla se captura con el protocolo wlr-screencopy de Wayland (labwc, sway) y se codifica con el FFmpeg que ya usa Qt Multimedia. Se puede usar el micrófono, pero no grabar el sonido de la PC. No pide permiso ni muestra notificación.
+
+Se compila dentro de Alpine 3.24 con `sh compilar_linux.sh`. No sirve para Ubuntu ni otras distribuciones con glibc.
